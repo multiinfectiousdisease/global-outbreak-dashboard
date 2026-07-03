@@ -36,6 +36,10 @@ ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(ROOT, "data")
 OUT_HTML = os.path.join(ROOT, "dashboard.html")
 
+# Intelligence / enrichment layer (confidence, movers, alert ontology, ...).
+sys.path.insert(0, HERE)
+import enrich  # noqa: E402
+
 USER_AGENT = "GlobalEpiDashboard/1.0 (+build script; open data)"
 SSL_CTX = ssl.create_default_context()
 
@@ -155,6 +159,31 @@ def _gho_num(r):
     return None
 
 
+def _clean_float(s):
+    try:
+        return float(str(s).strip().replace(",", "").replace(" ", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _gho_range(r):
+    """Parse the uncertainty band from a GHO row. Prefers Low/High columns,
+    otherwise the '168 [70-308]' bracket in the Value string. Returns
+    (value, low, high) with low/high possibly None."""
+    val = _gho_num(r)
+    lo = _clean_float(r.get("Low")) if r.get("Low") is not None else None
+    hi = _clean_float(r.get("High")) if r.get("High") is not None else None
+    if (lo is None or hi is None):
+        s = r.get("Value")
+        if s:
+            import re as _re2
+            m = _re2.search(r"\[\s*([\d.,\s]+)\s*[-–]\s*([\d.,\s]+)\s*\]", str(s))
+            if m:
+                lo = _clean_float(m.group(1)) if lo is None else lo
+                hi = _clean_float(m.group(2)) if hi is None else hi
+    return val, lo, hi
+
+
 def fetch_gho_indicator(code):
     """Returns dict: iso3 -> {year: value} for COUNTRY spatial rows, both sexes."""
     url = "https://ghoapi.azureedge.net/api/%s" % code
@@ -174,22 +203,53 @@ def fetch_gho_indicator(code):
     return series
 
 
+def fetch_gho_indicator_ranges(code):
+    """Like fetch_gho_indicator but keeps the uncertainty band:
+    iso3 -> {year: (value, low, high)}."""
+    url = "https://ghoapi.azureedge.net/api/%s" % code
+    rows = get_json(url).get("value", [])
+    series = defaultdict(dict)
+    for r in rows:
+        if r.get("SpatialDimType") != "COUNTRY":
+            continue
+        if r.get("Dim1"):
+            continue
+        iso3 = (r.get("SpatialDim") or "").upper()
+        year = r.get("TimeDim")
+        val, lo, hi = _gho_range(r)
+        if len(iso3) == 3 and year is not None and val is not None:
+            series[iso3][int(year)] = (float(val), lo, hi)
+    return series
+
+
 def build_gho_disease(disease_id, name, icon, code, metric_label, unit,
                       source, source_url, caveats, higher_is_worse=True,
                       group="Endemic burden"):
     print("  - fetching GHO %s (%s)" % (name, code))
-    series = fetch_gho_indicator(code)
+    rng = fetch_gho_indicator_ranges(code)          # iso3 -> {year: (val, lo, hi)}
+    series = {iso: {y: t[0] for y, t in yv.items()} for iso, yv in rng.items()}
     choropleth = {}
+    choropleth_lo, choropleth_hi = {}, {}
     country_trend = {}
     latest_year = 0
+    has_uncertainty = False
     for iso3, yv in series.items():
         if not yv:
             continue
         yrs = sorted(yv)
         latest_year = max(latest_year, yrs[-1])
         choropleth[iso3] = round(yv[yrs[-1]], 3)
-        country_trend[iso3] = {"x": [str(y) for y in yrs],
-                               "y": [round(yv[y], 3) for y in yrs]}
+        _v, _lo, _hi = rng[iso3][yrs[-1]]
+        if _lo is not None and _hi is not None:
+            choropleth_lo[iso3] = round(_lo, 3)
+            choropleth_hi[iso3] = round(_hi, 3)
+            has_uncertainty = True
+        ct = {"x": [str(y) for y in yrs], "y": [round(yv[y], 3) for y in yrs]}
+        ylo = [(round(rng[iso3][y][1], 3) if rng[iso3][y][1] is not None else None) for y in yrs]
+        yhi = [(round(rng[iso3][y][2], 3) if rng[iso3][y][2] is not None else None) for y in yrs]
+        if any(v is not None for v in ylo):
+            ct["ylo"], ct["yhi"] = ylo, yhi
+        country_trend[iso3] = ct
     # Global trend = median across reporting countries per year (rates aren't summable).
     per_year = defaultdict(list)
     for yv in series.values():
@@ -215,7 +275,10 @@ def build_gho_disease(disease_id, name, icon, code, metric_label, unit,
         "asof": str(latest_year), "asof_kind": "year",
         "source": source, "source_url": source_url, "caveats": caveats,
         "higher_is_worse": higher_is_worse,
+        "has_uncertainty": has_uncertainty,
         "choropleth": choropleth,
+        "choropleth_lo": choropleth_lo,
+        "choropleth_hi": choropleth_hi,
         "country_trend": country_trend,
         "global_trend": {"x": [str(y) for y in gx], "y": gy,
                          "label": "Global median (%s)" % unit},
@@ -294,6 +357,7 @@ def fetch_owid_covid(name_iso3):
 
     latest_total_cases, latest_total_deaths = {}, {}   # iso3 -> value
     latest_pm = {}                                      # iso3 -> total_cases_per_million
+    pop_est = {}                                        # iso3 -> derived population
     monthly_new = defaultdict(lambda: defaultdict(float))  # iso3 -> {ym: new_cases}
     world_month = defaultdict(float)                    # ym -> new_cases (World row)
     world_totals = {"cases": 0.0, "deaths": 0.0}
@@ -333,6 +397,8 @@ def fetch_owid_covid(name_iso3):
             latest_total_deaths[iso3] = td
         if pm is not None:
             latest_pm[iso3] = pm
+            if tc is not None and pm > 0:
+                pop_est[iso3] = tc / pm * 1_000_000.0   # source-derived population
         if ym:
             monthly_new[iso3][ym] += nc
 
@@ -368,6 +434,7 @@ def fetch_owid_covid(name_iso3):
         "country_trend": country_trend,
         "global_trend": gtrend,
         "kpis_override": kpis,
+        "_pop_est": {k: round(v) for k, v in pop_est.items() if v > 0},
     }, kpis
 
 
@@ -893,6 +960,11 @@ def build():
         if "kpis" not in d:
             d["kpis"] = _gho_kpis(d)
 
+    # Source-derived population (from the COVID feed) for accurate per-capita.
+    pop_override = {}
+    for d in diseases:
+        pop_override.update(d.pop("_pop_est", {}) or {})
+
     news = safe("Outbreak news", fetch_outbreak_news) or []
 
     model = {
@@ -902,11 +974,22 @@ def build():
         "outbreak_news": news,
         "news_source_url": "https://www.who.int/emergencies/disease-outbreak-news",
     }
+    finalize(model, pop_override)
+
+
+def finalize(model, pop_override=None):
+    """Enrich a raw model with the intelligence layer, then write model.json +
+    dashboard.html. Shared by the live build and the offline snapshot rebuild."""
+    for d in model.get("diseases", []):
+        d.pop("_pop_est", None)
+    print("Enriching model (confidence, movers, alert ontology) ...")
+    enrich.enrich_model(model, pop_override=pop_override)
 
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(os.path.join(DATA_DIR, "model.json"), "w", encoding="utf-8") as f:
         json.dump(model, f, ensure_ascii=False)
-    print("Wrote data/model.json (%d diseases)" % len(diseases))
+    print("Wrote data/model.json (%d diseases, %d alerts)"
+          % (len(model.get("diseases", [])), len(model.get("outbreak_news", []))))
 
     html = render_html(model)
     with open(OUT_HTML, "w", encoding="utf-8") as f:
@@ -914,6 +997,23 @@ def build():
     size_mb = os.path.getsize(OUT_HTML) / 1e6
     print("Wrote dashboard.html (%.2f MB)" % size_mb)
     print("Done. Open dashboard.html in a browser.")
+
+
+def build_from_snapshot(path):
+    """Rebuild the dashboard offline from a previously-saved raw model.json.
+    Used when live sources are unreachable; re-runs enrichment + render only.
+    Strips previously-added intelligence keys so enrichment is idempotent."""
+    print("Rebuilding from snapshot: %s" % path)
+    with open(path, "r", encoding="utf-8") as f:
+        model = json.load(f)
+    _INTEL_KEYS = ("metric_kind", "metric_kind_label", "is_historical", "methods",
+                   "confidence", "recent_change", "burden_headline",
+                   "choropleth_percap", "percap_unit")
+    for d in model.get("diseases", []):
+        for k in _INTEL_KEYS:
+            d.pop(k, None)
+    model.pop("intelligence", None)
+    finalize(model, pop_override=None)
 
 
 def _gho_kpis(d):
@@ -942,4 +1042,12 @@ def render_html(model):
 
 
 if __name__ == "__main__":
-    build()
+    # Offline rebuild:  python build_dashboard.py --snapshot [path]
+    # (re-runs enrichment + render against a saved raw model.json, no network).
+    if "--snapshot" in sys.argv:
+        i = sys.argv.index("--snapshot")
+        snap = sys.argv[i + 1] if len(sys.argv) > i + 1 and not sys.argv[i + 1].startswith("-") \
+            else os.path.join(DATA_DIR, "model.json")
+        build_from_snapshot(snap)
+    else:
+        build()

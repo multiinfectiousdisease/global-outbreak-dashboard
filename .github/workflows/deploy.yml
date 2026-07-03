@@ -38,9 +38,13 @@ jobs:
 
       - name: Build dashboard from live sources
         run: |
-          python Scripts/build_dashboard.py
-          mkdir -p _site
+          # Live fetch + enrichment. If a live rebuild produced no data (all
+          # sources unreachable), fall back to re-enriching the committed model.
+          python Scripts/build_dashboard.py || python Scripts/build_dashboard.py --snapshot
+          mkdir -p _site/data
           cp dashboard.html _site/index.html
+          # Publish the enriched model as a separate audit trail (UI/data separation).
+          cp data/model.json _site/data/model.json
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
