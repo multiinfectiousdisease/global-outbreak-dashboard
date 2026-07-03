@@ -3,345 +3,646 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Global Infectious Disease Dashboard</title>
+<title>Global Infectious Disease Intelligence Dashboard</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <style>
   :root{
-    --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2a3441;
-    --ink:#e6edf3; --muted:#8b98a9; --accent:#f0803c; --accent2:#3ca0f0;
-    --good:#3fb950; --warn:#d29922;
+    --bg:#0d1117; --plane:#0b0e13; --panel:#161b22; --panel2:#1c2430; --panel3:#212b38;
+    --line:#2a3441; --line2:#37424f;
+    --ink:#e6edf3; --ink2:#c3ccd6; --muted:#8b98a9; --muted2:#6b7787;
+    --accent:#f0803c; --accent2:#3987e5; --land:#1c2430;
+    /* status (fixed, never themed) */
+    --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b; --archive:#6a7ea0;
+    /* categorical (dark, validated set) */
+    --c1:#3987e5; --c2:#199e70; --c3:#c98500; --c4:#008300;
+    --c5:#9085e9; --c6:#e66767; --c7:#d55181; --c8:#d95926;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:14px;line-height:1.45}
-  header{padding:16px 22px;border-bottom:1px solid var(--line);
+  a{color:var(--accent2);text-decoration:none} a:hover{text-decoration:underline}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);
     display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
     background:linear-gradient(180deg,#12181f,#0d1117)}
   header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
   header .sub{color:var(--muted);font-size:12px;margin-top:2px}
-  .asof{font-size:12px;color:var(--muted);text-align:right}
-  .asof b{color:var(--ink)}
-  .wrap{max-width:1400px;margin:0 auto;padding:18px 22px}
-  .tabgroups{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:16px}
-  .tabgroup{display:flex;flex-direction:column;gap:6px}
-  .tabgroup .glabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;
-    color:var(--muted);font-weight:600}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap}
-  .tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);
-    padding:9px 14px;border-radius:9px;cursor:pointer;font-size:13.5px;
-    display:flex;align-items:center;gap:8px;transition:.15s}
-  .tab:hover{border-color:#3a4757;color:var(--ink)}
-  .tab.active{background:var(--panel2);border-color:var(--accent);color:var(--ink);
-    box-shadow:0 0 0 1px var(--accent) inset}
-  .tab .em{font-size:16px}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
-  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
-  .kpi .lbl{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
-  .kpi .val{font-size:26px;font-weight:680;margin-top:4px;color:var(--accent)}
-  .kpi .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
-  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
-  @media(max-width:980px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-  .card h2{font-size:13.5px;margin:0 0 10px;font-weight:620;
+  .asof{font-size:11.5px;color:var(--muted);text-align:right} .asof b{color:var(--ink2)}
+  .nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 22px 0;max-width:1440px;margin:0 auto}
+  .navbtn{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:8px 15px;border-radius:9px 9px 0 0;cursor:pointer;font-size:13.5px;font-weight:550;
+    display:flex;align-items:center;gap:7px;transition:.15s;border-bottom:none}
+  .navbtn:hover{color:var(--ink)}
+  .navbtn.active{background:var(--panel2);color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+  .navbtn .n{font-size:11px;background:var(--panel3);color:var(--ink2);border-radius:20px;
+    padding:0 7px;font-weight:600}
+  .wrap{max-width:1440px;margin:0 auto;padding:16px 22px 60px}
+  .view{display:none} .view.on{display:block}
+  h2.sec{font-size:13px;margin:0 0 10px;font-weight:620;letter-spacing:.2px;
     display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .card h2 .metric{color:var(--muted);font-weight:400;font-size:12px}
+  h2.sec .metric{color:var(--muted);font-weight:400;font-size:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:980px){.grid2,.grid3{grid-template-columns:1fr}}
+  /* stat strip */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 15px;
+    border-left:3px solid var(--line2)}
+  .stat .v{font-size:27px;font-weight:680;line-height:1.1}
+  .stat .l{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+  .stat.crit{border-left-color:var(--critical)} .stat.crit .v{color:var(--critical)}
+  .stat.ser{border-left-color:var(--serious)}   .stat.ser .v{color:var(--serious)}
+  .stat.warn{border-left-color:var(--warning)}  .stat.warn .v{color:var(--warning)}
+  .stat.good{border-left-color:var(--good)}     .stat.good .v{color:var(--good)}
+  .stat.acc{border-left-color:var(--accent2)}   .stat.acc .v{color:var(--accent2)}
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
+  .kpi .lbl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .kpi .val{font-size:25px;font-weight:680;margin-top:3px;color:var(--accent)}
+  .kpi .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
+  /* tabs */
+  .tabgroups{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px}
+  .tabgroup{display:flex;flex-direction:column;gap:6px}
+  .tabgroup .glabel{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600}
+  .tabs{display:flex;gap:7px;flex-wrap:wrap}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:8px 12px;border-radius:9px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:7px;transition:.15s}
+  .tab:hover{border-color:var(--line2);color:var(--ink)}
+  .tab.active{background:var(--panel2);border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 1px var(--accent) inset}
+  .tab .em{font-size:15px}
+  /* badges / chips */
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
+    padding:2px 9px;border-radius:20px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+  .badge .dot{width:8px;height:8px;border-radius:50%}
+  .conf-High{color:var(--good);border-color:rgba(12,163,12,.5)}
+  .conf-Moderate{color:var(--warning);border-color:rgba(250,178,25,.5)}
+  .conf-Low{color:var(--serious);border-color:rgba(236,131,90,.5)}
+  .conf-Verylow{color:var(--critical);border-color:rgba(208,59,59,.5)}
+  .conf-Archive{color:var(--archive);border-color:rgba(106,126,160,.5)}
+  .kindbadge{background:var(--panel3);color:var(--ink2)}
   .toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-  .toggle button{background:transparent;border:0;color:var(--muted);padding:5px 11px;
-    cursor:pointer;font-size:12px}
-  .toggle button.on{background:var(--accent);color:#111}
-  #map{width:100%;height:460px}
-  #trend{width:100%;height:390px}
-  .trendhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-  .pill{font-size:11.5px;color:var(--muted);background:var(--panel2);
-    border:1px solid var(--line);border-radius:20px;padding:3px 10px}
-  .pill b{color:var(--ink)}
-  .news{margin-top:16px}
-  .news .newshead{display:flex;align-items:center;justify-content:space-between;
-    gap:10px;flex-wrap:wrap;margin-bottom:10px}
-  .news .newshead h2{margin:0}
-  .newsfilter{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-  .newsfilter button{background:transparent;border:0;color:var(--muted);padding:5px 11px;
-    cursor:pointer;font-size:12px}
-  .newsfilter button.on{background:var(--accent);color:#111}
-  .newslist{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;
-    padding-right:4px}
-  .newsitem{display:grid;grid-template-columns:88px 1fr;gap:12px;padding:11px 8px;
-    border-bottom:1px solid var(--line);border-left:3px solid transparent}
-  .newsitem.match{border-left-color:var(--accent);background:rgba(240,128,60,0.05)}
-  .newsdate{color:var(--muted);font-size:11.5px;white-space:nowrap;padding-top:2px}
-  .newsdate .ago{display:block;color:#6b7787;font-size:10.5px;margin-top:2px}
-  .newschip{display:inline-block;font-size:10.5px;font-weight:650;color:#0d1117;
-    padding:1px 8px;border-radius:20px;margin-bottom:4px}
-  .newsnew{display:inline-block;font-size:9.5px;font-weight:700;color:#0d1117;
-    background:var(--good);padding:1px 6px;border-radius:20px;margin-left:6px;letter-spacing:.4px}
-  .newstitle a{color:var(--ink);text-decoration:none;font-weight:560;font-size:13.5px}
-  .newstitle a:hover{color:var(--accent2);text-decoration:underline}
-  .newssum{color:var(--muted);font-size:12px;margin-top:3px}
-  .newsempty{color:var(--muted);font-size:13px;padding:16px 8px}
+  .toggle button{background:transparent;border:0;color:var(--muted);padding:5px 11px;cursor:pointer;font-size:12px}
+  .toggle button.on{background:var(--accent);color:#111;font-weight:600}
+  .ctrlrow{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .ctrlrow .cl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:2px}
+  #map{width:100%;height:460px} #trend{width:100%;height:390px}
+  .trendhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .pill{font-size:11.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+  .btn-reset{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer}
+  .btn-reset:hover{color:var(--ink);border-color:var(--line2)}
+  .caveat{color:var(--muted);font-size:12.5px;margin:4px 0;padding-left:16px;position:relative}
+  .caveat:before{content:"▲";position:absolute;left:0;color:var(--warning);font-size:9px;top:3px}
   .foot{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
   @media(max-width:980px){.foot{grid-template-columns:1fr}}
-  .src a{color:var(--accent2);text-decoration:none}
-  .src a:hover{text-decoration:underline}
-  .caveat{color:var(--muted);font-size:12.5px;margin:4px 0;padding-left:16px;position:relative}
-  .caveat:before{content:"▲";position:absolute;left:0;color:var(--warn);font-size:9px;top:3px}
-  .disclaimer{color:var(--muted);font-size:11.5px;margin-top:18px;border-top:1px solid var(--line);
-    padding-top:12px}
-  .btn-reset{background:transparent;border:1px solid var(--line);color:var(--muted);
-    border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer}
-  .btn-reset:hover{color:var(--ink);border-color:#3a4757}
+  /* lists */
+  .rows{display:flex;flex-direction:column}
+  .row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line);align-items:center}
+  .row:last-child{border-bottom:none}
+  .row .nm{font-weight:560;color:var(--ink)} .row .mt{color:var(--muted);font-size:11.5px}
+  .delta{font-weight:680;font-variant-numeric:tabular-nums;text-align:right}
+  .delta.up{color:var(--critical)} .delta.dn{color:var(--good)}
+  .miniwrap{display:flex;align-items:center;gap:8px}
+  .mini{height:7px;border-radius:4px;background:var(--panel3);overflow:hidden;flex:1;min-width:60px}
+  .mini > i{display:block;height:100%;border-radius:4px}
+  /* alerts */
+  .alist{display:flex;flex-direction:column;gap:2px;max-height:none}
+  .aitem{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:12px 8px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
+  .aitem.match{border-left-color:var(--accent);background:rgba(240,128,60,0.05)}
+  .aitem.resolved{opacity:.62}
+  .adate{color:var(--muted);font-size:11.5px;white-space:nowrap;padding-top:2px}
+  .adate .ago{display:block;color:var(--muted2);font-size:10.5px;margin-top:2px}
+  .achip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:650;color:#0d1117;padding:1px 9px;border-radius:20px;margin:0 6px 5px 0}
+  .atitle a{color:var(--ink);font-weight:560;font-size:13.5px}
+  .awhy{color:var(--ink2);font-size:12px;margin:3px 0 2px;font-style:italic}
+  .asum{color:var(--muted);font-size:12px;margin-top:2px}
+  .sig{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:1px 8px;border-radius:6px;margin:2px 5px 0 0;border:1px solid var(--line2);color:var(--ink2)}
+  .sig-escalating{color:var(--critical);border-color:rgba(208,59,59,.5);background:rgba(208,59,59,.08)}
+  .sig-high_cfr{color:var(--serious);border-color:rgba(236,131,90,.5);background:rgba(236,131,90,.08)}
+  .sig-new{color:var(--good);border-color:rgba(12,163,12,.5);background:rgba(12,163,12,.08)}
+  .sig-vaccine_preventable{color:#c98500;border-color:rgba(201,133,0,.5);background:rgba(201,133,0,.08)}
+  .sig-cross_border{color:var(--c1);border-color:rgba(57,135,229,.5);background:rgba(57,135,229,.08)}
+  .sig-novel{color:var(--c5);border-color:rgba(144,133,233,.5);background:rgba(144,133,233,.08)}
+  .sig-resolved{color:var(--archive);border-color:rgba(106,126,160,.5)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .fbtn{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:5px 11px;border-radius:8px;cursor:pointer;font-size:12px}
+  .fbtn.on{border-color:var(--accent);color:var(--ink);background:var(--panel2)}
+  select.sel{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 9px;font-size:12px}
+  /* scorecards */
+  .scorecard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px 16px}
+  .scorehead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .scorenum{font-size:34px;font-weight:720;line-height:1;font-variant-numeric:tabular-nums}
+  .scoremeta{display:flex;flex-direction:column;gap:3px}
+  .comp{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;margin:7px 0}
+  .comp .ck{font-size:11px;color:var(--muted);text-transform:capitalize}
+  .comp .cn{font-size:11px;color:var(--muted);margin-top:2px}
+  .table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .table th,.table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  .table th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .table td code{background:var(--panel3);padding:1px 6px;border-radius:5px;font-size:11.5px;color:var(--ink2)}
+  .tablewrap{overflow-x:auto}
+  .disclaimer{color:var(--muted);font-size:11.5px;margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+  .lead{color:var(--ink2);font-size:12.5px;margin:0 0 14px;max-width:900px}
+  .archbanner{background:rgba(106,126,160,.1);border:1px solid rgba(106,126,160,.4);border-radius:10px;
+    padding:10px 14px;margin-bottom:14px;font-size:12.5px;color:var(--ink2)}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>🌍 Global Infectious Disease Surveillance Dashboard</h1>
-    <div class="sub">Prototype &middot; endemic burden + outbreak-prone diseases &middot; comparable open-source indicators</div>
+    <h1>🌍 Global Infectious-Disease Intelligence Dashboard</h1>
+    <div class="sub">Open-data surveillance across 10 diseases · confidence-scored · outbreak-alert intelligence</div>
   </div>
   <div class="asof">
-    Snapshot built<br><b id="builtAt">—</b>
+    Data snapshot <b id="builtAt">—</b><br>Intelligence layer <b id="genAt">—</b>
   </div>
 </header>
 
+<div class="nav" id="nav"></div>
+
 <div class="wrap">
-  <div class="tabgroups" id="tabgroups"></div>
-  <div class="kpis" id="kpis"></div>
-
-  <div class="grid">
-    <div class="card">
-      <h2>
-        <span>Global map <span class="metric" id="metricLabel"></span></span>
-        <span class="toggle" id="scaleToggle">
-          <button data-scale="linear" class="on">Linear</button>
-          <button data-scale="log">Log</button>
-        </span>
-      </h2>
-      <div id="map"></div>
-    </div>
-
-    <div class="card">
-      <div class="trendhead">
-        <h2 style="margin:0"><span id="trendTitle">Global trend</span></h2>
-        <button class="btn-reset" id="resetTrend" style="display:none">← Back to global</button>
+  <!-- ============ INTELLIGENCE OVERVIEW ============ -->
+  <section class="view on" id="view-intel">
+    <p class="lead">A triage view of the global picture: which alerts are genuinely escalating, which
+      countries are worsening fastest, where each number sits on the estimate↔reported spectrum, and
+      where the data is too weak to trust. Percent-change movers are the one signal comparable across
+      diseases; absolute burdens are <b>not</b> — read each disease's confidence and data-kind badge.</p>
+    <div class="stats" id="intelStats"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2 class="sec"><span>🚨 Escalating &amp; high-priority alerts</span>
+          <a href="#" id="toAlerts" style="font-size:12px">All alerts →</a></h2>
+        <div id="escList" class="rows"></div>
       </div>
-      <div class="pill" id="trendHint">Click a country on the map to see its trend</div>
-      <div id="trend"></div>
-    </div>
-  </div>
-
-  <div class="card news">
-    <div class="newshead">
-      <h2>🚨 Live outbreak alerts <span class="metric" style="color:var(--muted);font-weight:400;font-size:12px" id="newsCount"></span></h2>
-      <div style="display:flex;align-items:center;gap:12px">
-        <span class="newsfilter" id="newsFilter">
-          <button data-f="all" class="on">All events</button>
-          <button data-f="related">Related to disease</button>
-        </span>
-        <a id="newsSrc" href="#" target="_blank" rel="noopener"
-           style="color:var(--accent2);text-decoration:none;font-size:12px">WHO DON ↗</a>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <h2 class="sec"><span>📈 Fastest-worsening countries</span><span class="metric">recent change</span></h2>
+          <div id="moversList" class="rows"></div>
+        </div>
+        <div class="card">
+          <h2 class="sec"><span>🔎 Where the data is weakest</span><span class="metric">confidence</span></h2>
+          <div id="dqMini" class="rows"></div>
+        </div>
       </div>
     </div>
-    <div class="newslist" id="newsList"></div>
-  </div>
+    <div class="card" style="margin-top:16px">
+      <h2 class="sec"><span>🌐 Current burden by disease</span>
+        <span class="metric">headline metric · not comparable across rows</span></h2>
+      <div id="burdenTable"></div>
+    </div>
+  </section>
 
-  <div class="foot">
-    <div class="card src">
-      <h2>Data source</h2>
-      <div id="sourceBox"></div>
+  <!-- ============ DISEASE EXPLORER ============ -->
+  <section class="view" id="view-diseases">
+    <div class="tabgroups" id="tabgroups"></div>
+    <div id="archBanner"></div>
+    <div class="ctrlrow" id="diseaseMeta"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2 class="sec">
+          <span>Global map <span class="metric" id="metricLabel"></span></span>
+          <span style="display:flex;gap:10px;align-items:center">
+            <span class="toggle" id="normToggle" style="display:none">
+              <button data-norm="raw" class="on">Raw</button>
+              <button data-norm="percap">Per capita</button>
+            </span>
+            <span class="toggle" id="scaleToggle">
+              <button data-scale="linear" class="on">Linear</button>
+              <button data-scale="log">Log</button>
+            </span>
+          </span>
+        </h2>
+        <div id="map"></div>
+      </div>
+      <div class="card">
+        <div class="trendhead">
+          <h2 class="sec" style="margin:0"><span id="trendTitle">Global trend</span></h2>
+          <button class="btn-reset" id="resetTrend" style="display:none">← Back to global</button>
+        </div>
+        <div class="pill" id="trendHint">Click a country on the map to drill into its trend</div>
+        <div id="trend"></div>
+      </div>
     </div>
-    <div class="card">
-      <h2>Caveats &amp; limitations</h2>
-      <div id="caveatBox"></div>
+    <div class="foot">
+      <div class="card">
+        <h2 class="sec">Source &amp; data character</h2>
+        <div id="sourceBox"></div>
+      </div>
+      <div class="card">
+        <h2 class="sec">Caveats &amp; limitations</h2>
+        <div id="caveatBox"></div>
+      </div>
     </div>
-  </div>
+  </section>
+
+  <!-- ============ OUTBREAK ALERTS ============ -->
+  <section class="view" id="view-alerts">
+    <p class="lead">Every WHO Disease Outbreak News item, tagged by a disease <b>ontology</b> (pathogen +
+      family) rather than loose keywords, and classified by intelligence signal. Filter by status, signal,
+      or family. The 2014-16 Ebola map lives in the Diseases view as an archive; <b>active</b> filovirus
+      activity (Bundibugyo, Sudan, Zaire) is here.</p>
+    <div class="filters" id="alertFilters"></div>
+    <div class="card"><div id="alertList" class="alist"></div></div>
+  </section>
+
+  <!-- ============ DATA QUALITY ============ -->
+  <section class="view" id="view-quality">
+    <p class="lead">A transparent confidence score for every disease: freshness, country coverage,
+      estimate-type, geographic granularity and uncertainty availability, each weighted and shown with the
+      reason. This answers "which numbers can I trust, and why not?"</p>
+    <div class="grid2" id="qualityCards"></div>
+  </section>
+
+  <!-- ============ METHODS ============ -->
+  <section class="view" id="view-methods">
+    <p class="lead">Exact indicator codes, endpoints, estimate types, update cadence and licences for every
+      metric — so any number on this dashboard can be traced to its source query.</p>
+    <div class="card tablewrap"><div id="methodsTable"></div></div>
+    <div class="card" style="margin-top:16px">
+      <h2 class="sec">Architecture</h2>
+      <div style="color:var(--ink2);font-size:12.5px;line-height:1.6">
+        Open data → <code>build_dashboard.py</code> normalises one raw model → <code>enrich.py</code> adds
+        the intelligence layer (confidence, movers, alert ontology, per-capita) → a single self-contained
+        <code>index.html</code> is baked, plus a separate <code>data/model.json</code> audit trail.
+        Rebuilt weekly by GitHub Actions from live sources. No backend, no API keys.
+      </div>
+    </div>
+  </section>
 
   <div class="disclaimer">
-    Design reference &amp; inspiration: the INRB/UMIE
-    <a href="https://inrb-umie.github.io/BDBV2026-Epidemic_Dashboard/" style="color:var(--accent2)">BDBV2026 Bundibugyo epidemic dashboard</a>.
-    This is an independent, non-official prototype for demonstration. Indicators come from different
-    surveillance systems and are <b>not directly comparable across diseases</b> — always read the
-    per-metric caveats. Figures reflect the snapshot date above and may be revised by source agencies.
+    Independent, non-official prototype. Design inspiration: the INRB/UMIE
+    <a href="https://inrb-umie.github.io/BDBV2026-Epidemic_Dashboard/">BDBV2026 Bundibugyo epidemic dashboard</a>.
+    Indicators come from different surveillance systems and are <b>not directly comparable across diseases</b> —
+    always read the per-metric confidence and caveats. Figures reflect the snapshot date and may be revised by source agencies.
   </div>
 </div>
 
 <script>
 const MODEL = /*__DATA__*/;
+const INTEL = MODEL.intelligence || {};
 const P = {responsive:true, displayModeBar:false};
-const FONT = {family:'-apple-system,Segoe UI,Roboto,sans-serif', color:'#e6edf3'};
+const FONT = {family:'system-ui,-apple-system,Segoe UI,Roboto,sans-serif', color:'#c3ccd6', size:11};
 const PAPER = 'rgba(0,0,0,0)';
-
-let current = MODEL.diseases[0];
-let scale = 'linear';
 const iso3Name = MODEL.iso3_name || {};
+const DISby = {}; MODEL.diseases.forEach(d=>DISby[d.id]=d);
+
+const state = {view:'intel', disease:MODEL.diseases[0], norm:'raw', scale:'linear',
+               alertStatus:'all', alertSignal:null, alertFamily:'all', alertRelated:false};
 
 document.getElementById('builtAt').textContent = MODEL.built_at || '—';
+document.getElementById('genAt').textContent = INTEL.generated_at || '—';
 
-// ---- tabs (grouped) ----
-const groupsEl = document.getElementById('tabgroups');
-const order=[]; const seen={};
-MODEL.diseases.forEach(d=>{const g=d.group||'Diseases'; if(!seen[g]){seen[g]=1;order.push(g);}});
-order.forEach(g=>{
-  const col=document.createElement('div'); col.className='tabgroup';
-  const lab=document.createElement('div'); lab.className='glabel'; lab.textContent=g;
-  col.appendChild(lab);
-  const row=document.createElement('div'); row.className='tabs';
-  MODEL.diseases.filter(d=>(d.group||'Diseases')===g).forEach(d=>{
-    const b=document.createElement('button');
-    b.className='tab'+(d===current?' active':'');
-    b.innerHTML='<span class="em">'+(d.icon||'•')+'</span>'+d.name;
-    b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-      b.classList.add('active'); current=d; render();};
-    row.appendChild(b);
-  });
-  col.appendChild(row); groupsEl.appendChild(col);
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function fmt(n){ if(n===null||n===undefined||isNaN(n)) return '—'; n=+n;
+  if(Math.abs(n)>=1e9) return (n/1e9).toFixed(2)+'B';
+  if(Math.abs(n)>=1e6) return (n/1e6).toFixed(2)+'M';
+  if(Math.abs(n)>=1e3) return (n/1e3).toFixed(1)+'K';
+  return (n===Math.round(n))?String(n):n.toFixed(1); }
+function confClass(l){return 'conf-'+(l||'').replace(/\s+/g,'');}
+function pctText(m){ if(m.pct>=300 && m.mult) return '×'+m.mult; return (m.pct>0?'+':'')+m.pct.toFixed(0)+'%'; }
+function confColor(l){return {High:'var(--good)',Moderate:'var(--warning)',Low:'var(--serious)',
+  'Very low':'var(--critical)',Archive:'var(--archive)'}[l]||'var(--muted)';}
+function scoreColor(s){ if(s>=75)return 'var(--good)'; if(s>=55)return 'var(--warning)';
+  if(s>=35)return 'var(--serious)'; return 'var(--critical)'; }
+function agoText(n){ if(n===null||n===undefined)return ''; if(n<=0)return 'today';
+  if(n===1)return '1 day ago'; if(n<30)return n+' days ago';
+  if(n<365)return Math.round(n/30)+' mo ago'; return Math.round(n/365)+' yr ago'; }
+
+/* ---------------- navigation ---------------- */
+const VIEWS = [
+  {id:'intel',    label:'Intelligence', icon:'🧭'},
+  {id:'diseases', label:'Diseases',     icon:'🗺️'},
+  {id:'alerts',   label:'Outbreak alerts', icon:'🚨', badge:()=> (INTEL.alert_stats||{}).active},
+  {id:'quality',  label:'Data quality', icon:'🔎'},
+  {id:'methods',  label:'Methods',      icon:'📋'},
+];
+const nav=document.getElementById('nav');
+VIEWS.forEach(v=>{
+  const b=document.createElement('button'); b.className='navbtn'+(v.id===state.view?' active':'');
+  b.dataset.v=v.id;
+  let bad=''; if(v.badge){const n=v.badge(); if(n)bad='<span class="n">'+n+'</span>';}
+  b.innerHTML='<span>'+v.icon+'</span>'+v.label+bad;
+  b.onclick=()=>setView(v.id);
+  nav.appendChild(b);
 });
+function setView(id){
+  state.view=id;
+  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.v===id));
+  document.querySelectorAll('.view').forEach(s=>s.classList.remove('on'));
+  document.getElementById('view-'+id).classList.add('on');
+  if(id==='diseases'){ renderDisease(); }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.getElementById('toAlerts').onclick=(e)=>{e.preventDefault();setView('alerts');};
 
-// ---- scale toggle ----
-document.querySelectorAll('#scaleToggle button').forEach(btn=>{
-  btn.onclick=()=>{
-    document.querySelectorAll('#scaleToggle button').forEach(x=>x.classList.remove('on'));
-    btn.classList.add('on'); scale=btn.dataset.scale; drawMap();
-  };
+/* ================= INTELLIGENCE VIEW ================= */
+function renderIntel(){
+  const s=INTEL.alert_stats||{};
+  const tiles=[
+    {v:s.active,l:'Active alerts',c:'acc'},
+    {v:s.escalating,l:'Escalating',c:'crit'},
+    {v:s.high_cfr,l:'High case-fatality',c:'ser'},
+    {v:s.new,l:'New (≤30 days)',c:'warn'},
+    {v:s.vaccine_preventable,l:'Vaccine-preventable',c:'warn'},
+    {v:s.resolved,l:'Recently resolved',c:'good'},
+  ];
+  document.getElementById('intelStats').innerHTML=tiles.map(t=>
+    '<div class="stat '+t.c+'"><div class="v">'+(t.v!=null?t.v:'—')+'</div><div class="l">'+t.l+'</div></div>').join('');
+
+  // escalating alerts
+  const el=document.getElementById('escList');
+  el.innerHTML=(INTEL.escalating_alerts||[]).map(n=>{
+    const sig=(n.signals||[]).map(x=>'<span class="sig sig-'+x.key+'">'+esc(x.label)+'</span>').join('');
+    return '<div class="row" style="grid-template-columns:1fr">'+
+      '<div><span class="achip" style="background:'+esc(n.family_color)+'">'+esc(n.tag)+'</span>'+
+      '<span class="mt">'+esc(n.date)+' · '+esc(agoText(n.days_ago))+'</span>'+
+      '<div class="atitle" style="margin-top:2px"><a href="'+esc(n.url)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a></div>'+
+      '<div style="margin-top:4px">'+sig+'</div></div></div>';
+  }).join('') || '<div class="mt">No active alerts in feed.</div>';
+
+  // movers
+  const mv=document.getElementById('moversList');
+  mv.innerHTML=(INTEL.movers||[]).slice(0,9).map(m=>
+    '<div class="row"><div><span class="nm">'+esc(m.icon)+' '+esc(m.name)+'</span>'+
+      '<div class="mt">'+esc(m.disease)+' · '+esc(m.metric_label)+' · '+fmt(m.prev)+'→'+fmt(m.latest)+'</div></div>'+
+      '<div class="delta up" title="'+esc(m.disease)+'">'+pctText(m)+'</div></div>').join('')
+    || '<div class="mt">No substantive movers.</div>';
+
+  // data-quality mini league (weakest first)
+  const dq=document.getElementById('dqMini');
+  dq.innerHTML=(INTEL.data_quality||[]).map(d=>
+    '<div class="row"><div class="miniwrap" style="flex:1"><span class="nm" style="min-width:120px">'+esc(d.icon)+' '+esc(d.name)+'</span>'+
+      '<span class="mini"><i style="width:'+d.score+'%;background:'+scoreColor(d.score)+'"></i></span></div>'+
+      '<div class="delta" style="color:'+scoreColor(d.score)+'">'+d.score+'</div></div>').join('');
+
+  // burden league
+  renderBurden();
+}
+function renderBurden(){
+  const rows=(INTEL.burden||[]).map(b=>{
+    const h=b.headline||{};
+    return '<tr>'+
+      '<td><span class="nm">'+esc(b.icon)+' '+esc(b.name)+'</span><div class="mt">'+esc(b.group)+'</div></td>'+
+      '<td><b style="font-size:15px">'+esc(h.value)+'</b> <span class="mt">'+esc(h.unit||'')+'</span>'+
+        '<div class="mt">'+esc(h.metric_label||'')+'</div></td>'+
+      '<td><span class="badge kindbadge">'+esc(b.kind_label)+'</span></td>'+
+      '<td><span class="badge '+confClass(b.confidence)+'"><span class="dot" style="background:'+confColor(b.confidence)+'"></span>'+
+        esc(b.confidence)+' · '+b.confidence_score+'</span></td>'+
+      '<td><a href="#" data-d="'+esc(b.id)+'" class="godisease">open →</a></td>'+
+      '</tr>';
+  }).join('');
+  document.getElementById('burdenTable').innerHTML=
+    '<div class="tablewrap"><table class="table"><thead><tr>'+
+    '<th>Disease</th><th>Headline burden</th><th>Data kind</th><th>Confidence</th><th></th>'+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  document.querySelectorAll('.godisease').forEach(a=>a.onclick=(e)=>{
+    e.preventDefault(); state.disease=DISby[a.dataset.d]; setView('diseases');
+    syncDiseaseTabs();
+  });
+}
+
+/* ================= DISEASE EXPLORER ================= */
+const groupsEl=document.getElementById('tabgroups');
+(function buildTabs(){
+  const order=[]; const seen={};
+  MODEL.diseases.forEach(d=>{const g=d.group||'Diseases'; if(!seen[g]){seen[g]=1;order.push(g);}});
+  order.forEach(g=>{
+    const col=document.createElement('div'); col.className='tabgroup';
+    const lab=document.createElement('div'); lab.className='glabel'; lab.textContent=g; col.appendChild(lab);
+    const row=document.createElement('div'); row.className='tabs';
+    MODEL.diseases.filter(d=>(d.group||'Diseases')===g).forEach(d=>{
+      const b=document.createElement('button'); b.className='tab'; b.dataset.d=d.id;
+      const arch=d.is_historical?' <span class="badge conf-Archive" style="margin-left:4px">archive</span>':'';
+      b.innerHTML='<span class="em">'+(d.icon||'•')+'</span>'+d.name+arch;
+      b.onclick=()=>{state.disease=d; state.norm='raw'; state.scale='linear'; syncDiseaseTabs(); renderDisease();};
+      row.appendChild(b);
+    });
+    col.appendChild(row); groupsEl.appendChild(col);
+  });
+})();
+function syncDiseaseTabs(){
+  document.querySelectorAll('#tabgroups .tab').forEach(t=>t.classList.toggle('active',t.dataset.d===state.disease.id));
+}
+document.querySelectorAll('#scaleToggle button').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('#scaleToggle button').forEach(x=>x.classList.remove('on'));
+  btn.classList.add('on'); state.scale=btn.dataset.scale; drawMap();
+});
+document.querySelectorAll('#normToggle button').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('#normToggle button').forEach(x=>x.classList.remove('on'));
+  btn.classList.add('on'); state.norm=btn.dataset.norm; drawMap();
 });
 document.getElementById('resetTrend').onclick=()=>drawTrend(null);
 
-function render(){
+function renderDisease(){
+  const d=state.disease; syncDiseaseTabs();
+  // archive banner
+  document.getElementById('archBanner').innerHTML = d.is_historical ?
+    '<div class="archbanner">📁 <b>Historical archive.</b> This map shows the final 2014-16 West-Africa Ebola epidemic — '+
+    'it is <b>not</b> current activity. Live Ebola / Sudan / Bundibugyo events are in the '+
+    '<a href="#" onclick="return false" id="archToAlerts">Outbreak alerts</a> view.</div>' : '';
+  const at=document.getElementById('archToAlerts'); if(at) at.onclick=()=>{setView('alerts');return false;};
+
+  // meta badges
+  const c=d.confidence||{};
+  const norm = d.metric_kind_label||'';
+  document.getElementById('diseaseMeta').innerHTML=
+    '<span class="cl">Metric</span><span class="badge kindbadge">'+esc(d.metric_label)+' · '+esc(d.unit)+'</span>'+
+    '<span class="badge kindbadge">'+esc(norm)+'</span>'+
+    '<span class="badge '+confClass(c.label)+'"><span class="dot" style="background:'+confColor(c.label)+'"></span>Confidence: '+
+      esc(c.label)+' ('+ (c.score!=null?c.score:'—') +'/100)</span>'+
+    '<span class="mt">as of <b style="color:var(--ink2)">'+esc(d.asof)+'</b></span>';
+
   // KPIs
-  const k=document.getElementById('kpis'); k.innerHTML='';
-  (current.kpis||[]).forEach(x=>{
-    const el=document.createElement('div'); el.className='kpi';
-    el.innerHTML='<div class="lbl">'+x.label+'</div><div class="val">'+x.value+
-      '</div><div class="sub">'+(x.sub||'')+'</div>';
-    k.appendChild(el);
-  });
-  document.getElementById('metricLabel').textContent='· '+current.metric_label;
-  // source
+  document.getElementById('kpis').innerHTML=(d.kpis||[]).map(x=>
+    '<div class="kpi"><div class="lbl">'+esc(x.label)+'</div><div class="val">'+esc(x.value)+
+    '</div><div class="sub">'+esc(x.sub||'')+'</div></div>').join('');
+
+  // normalization toggle visibility
+  const nt=document.getElementById('normToggle');
+  if(d.choropleth_percap){ nt.style.display=''; } else { nt.style.display='none'; state.norm='raw'; }
+  document.querySelectorAll('#normToggle button').forEach(x=>x.classList.toggle('on',x.dataset.norm===state.norm));
+  document.querySelectorAll('#scaleToggle button').forEach(x=>x.classList.toggle('on',x.dataset.scale===state.scale));
+
+  // source + methods
+  const m=d.methods||{};
   document.getElementById('sourceBox').innerHTML=
-    '<div style="font-size:15px;font-weight:600;margin-bottom:4px">'+current.source+'</div>'+
-    '<a href="'+current.source_url+'" target="_blank" rel="noopener">'+current.source_url+'</a>'+
-    '<div style="color:var(--muted);font-size:12px;margin-top:8px">As of <b style="color:var(--ink)">'+
-      current.asof+'</b> ('+current.asof_kind+')</div>';
-  // caveats
-  document.getElementById('caveatBox').innerHTML=
-    (current.caveats||[]).map(c=>'<div class="caveat">'+c+'</div>').join('');
-  drawMap();
-  drawTrend(null);
-  renderNews();
+    '<div style="font-size:15px;font-weight:600;margin-bottom:4px">'+esc(d.source)+'</div>'+
+    '<a href="'+esc(d.source_url)+'" target="_blank" rel="noopener">'+esc(d.source_url)+'</a>'+
+    '<div style="margin-top:10px;color:var(--ink2);font-size:12.5px">'+
+      '<b>Data kind:</b> '+esc(norm)+'<br>'+
+      (m.estimate_type?('<b>Estimate type:</b> '+esc(m.estimate_type)+'<br>'):'')+
+      (m.indicator_code?('<b>Indicator:</b> <code>'+esc(m.indicator_code)+'</code> · '+esc(m.cadence||'')+'</div>'):'</div>')+
+    (m.query_note?'<div class="caveat" style="margin-top:8px">'+esc(m.query_note)+'</div>':'');
+
+  document.getElementById('caveatBox').innerHTML=(d.caveats||[]).map(x=>'<div class="caveat">'+esc(x)+'</div>').join('');
+  document.getElementById('metricLabel').textContent='· '+d.metric_label+(state.norm==='percap'?' (per 100k)':'');
+  drawMap(); drawTrend(null);
 }
 
-// ---- live outbreak alerts (WHO DON) ----
-const NEWS = MODEL.outbreak_news || [];
-let newsFilter = 'all';
-function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function agoText(n){
-  if(n===null||n===undefined) return '';
-  if(n<=0) return 'today';
-  if(n===1) return '1 day ago';
-  if(n<30) return n+' days ago';
-  if(n<365) return Math.round(n/30)+' mo ago';
-  return Math.round(n/365)+' yr ago';
-}
-document.getElementById('newsSrc').href = MODEL.news_source_url || '#';
-document.querySelectorAll('#newsFilter button').forEach(b=>{
-  b.onclick=()=>{document.querySelectorAll('#newsFilter button').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on'); newsFilter=b.dataset.f; renderNews();};
-});
-function renderNews(){
-  const list=document.getElementById('newsList');
-  const cnt=document.getElementById('newsCount');
-  let items=NEWS;
-  if(newsFilter==='related'){
-    items=NEWS.filter(n=>n.disease_id===current.id);
+function mapValues(){
+  const d=state.disease;
+  if(state.norm==='percap' && d.choropleth_percap){
+    return {ch:d.choropleth_percap, unit:d.percap_unit||'per 100k', label:d.metric_label+' per 100k'};
   }
-  cnt.textContent = NEWS.length ? ('· '+items.length+' of '+NEWS.length+' events') : '';
-  if(!NEWS.length){ list.innerHTML='<div class="newsempty">Outbreak news feed unavailable in this build.</div>'; return; }
-  if(!items.length){
-    list.innerHTML='<div class="newsempty">No recent WHO Disease Outbreak News items tagged to '+
-      esc(current.name)+'. Switch to “All events”.</div>'; return;
-  }
-  list.innerHTML=items.map(n=>{
-    const match = n.disease_id===current.id ? ' match' : '';
-    const newbadge = n.is_new ? '<span class="newsnew">NEW</span>' : '';
-    return '<div class="newsitem'+match+'">'+
-      '<div class="newsdate">'+esc(n.date)+'<span class="ago">'+agoText(n.days_ago)+'</span></div>'+
-      '<div><span class="newschip" style="background:'+esc(n.color)+'">'+esc(n.tag)+'</span>'+newbadge+
-        '<div class="newstitle"><a href="'+esc(n.url)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a></div>'+
-        (n.summary?'<div class="newssum">'+esc(n.summary)+'</div>':'')+
-      '</div></div>';
-  }).join('');
+  return {ch:d.choropleth||{}, unit:d.unit, label:d.metric_label};
 }
-
+function plotlyReady(elId){
+  if(typeof Plotly==='undefined'){
+    const el=document.getElementById(elId);
+    if(el) el.innerHTML='<div class="mt" style="padding:40px 10px;text-align:center">Interactive chart requires the Plotly library (loaded from CDN when online).</div>';
+    return false;
+  }
+  return true;
+}
 function drawMap(){
-  const ch=current.choropleth||{};
-  const locs=Object.keys(ch);
-  const raw=locs.map(k=>ch[k]);
-  const z = scale==='log' ? raw.map(v=>v>0?Math.log10(v):null) : raw;
-  const text=locs.map((k,i)=>(iso3Name[k]||k)+'<br>'+current.metric_label+': '+
-     fmt(raw[i])+' '+current.unit);
-  const data=[{
-    type:'choropleth', locationmode:'ISO-3', locations:locs, z:z, text:text,
+  if(!plotlyReady('map')) return;
+  const d=state.disease; const {ch,unit,label}=mapValues();
+  const locs=Object.keys(ch); const raw=locs.map(k=>ch[k]);
+  const z = state.scale==='log' ? raw.map(v=>v>0?Math.log10(v):null) : raw;
+  const text=locs.map((k,i)=>{
+    let s=(iso3Name[k]||k)+'<br>'+label+': '+fmt(raw[i])+' '+unit;
+    if(state.norm==='raw' && d.choropleth_hi && d.choropleth_hi[k]!=null)
+      s+='<br><span>95% band: '+fmt(d.choropleth_lo[k])+'–'+fmt(d.choropleth_hi[k])+'</span>';
+    return s;
+  });
+  const data=[{type:'choropleth', locationmode:'ISO-3', locations:locs, z:z, text:text,
     hovertemplate:'%{text}<extra></extra>',
-    colorscale:[[0,'#0d2a1a'],[0.25,'#12633a'],[0.5,'#d29922'],[0.78,'#f0803c'],[1,'#c0362c']],
-    marker:{line:{color:'#0d1117',width:0.4}},
-    colorbar:{title:{text:scale==='log'?'log₁₀':current.unit,side:'right',font:{size:11}},
-      thickness:11,len:0.85,tickfont:{size:10,color:'#8b98a9'},outlinewidth:0}
-  }];
-  const layout={
-    geo:{bgcolor:PAPER,showframe:false,showcoastlines:false,
-      landcolor:'#1c2430',projection:{type:'natural earth'},
-      lakecolor:PAPER,showland:true,framewidth:0},
-    paper_bgcolor:PAPER, margin:{l:0,r:0,t:0,b:0}, font:FONT, height:460
-  };
+    colorscale:[[0,'#20130a'],[0.25,'#5c2a0c'],[0.5,'#9c3f14'],[0.75,'#d55a24'],[1,'#f6a03f']],
+    reversescale:false, marker:{line:{color:'#0d1117',width:0.4}},
+    colorbar:{title:{text:state.scale==='log'?'log₁₀':unit,side:'right',font:{size:10}},
+      thickness:11,len:0.85,tickfont:{size:10,color:'#8b98a9'},outlinewidth:0}}];
+  const layout={geo:{bgcolor:PAPER,showframe:false,showcoastlines:false,landcolor:'#1c2430',
+    projection:{type:'natural earth'},lakecolor:PAPER,showland:true,framewidth:0},
+    paper_bgcolor:PAPER, margin:{l:0,r:0,t:0,b:0}, font:FONT, height:460};
   Plotly.react('map',data,layout,P);
   document.getElementById('map').on('plotly_click',ev=>{
-    const iso=ev.points&&ev.points[0]&&ev.points[0].location;
-    if(iso) drawTrend(iso);
+    const iso=ev.points&&ev.points[0]&&ev.points[0].location; if(iso) drawTrend(iso);
   });
 }
-
 function drawTrend(iso){
-  const reset=document.getElementById('resetTrend');
-  const hint=document.getElementById('trendHint');
-  let series, title;
-  const tl = current.trend_label || current.metric_label;
-  if(iso && current.country_trend && current.country_trend[iso]){
-    series=current.country_trend[iso];
-    title=(iso3Name[iso]||iso)+' — '+tl;
+  if(!plotlyReady('trend')) return;
+  const d=state.disease;
+  const reset=document.getElementById('resetTrend'); const hint=document.getElementById('trendHint');
+  let series,title; const tl=d.trend_label||d.metric_label;
+  if(iso && d.country_trend && d.country_trend[iso]){
+    series=d.country_trend[iso]; title=(iso3Name[iso]||iso)+' — '+tl;
     reset.style.display=''; hint.style.display='none';
   } else {
-    series=current.global_trend;
-    title='Global trend';
+    series=d.global_trend; title='Global trend';
     reset.style.display='none'; hint.style.display='';
-    if(iso){ hint.textContent='No trend data reported for '+(iso3Name[iso]||iso); }
-    else { hint.textContent='Click a country on the map to see its trend'; }
+    hint.textContent = iso ? ('No trend reported for '+(iso3Name[iso]||iso)) : 'Click a country on the map to drill into its trend';
   }
   document.getElementById('trendTitle').textContent=title;
-  const data=[{
-    type:'scatter', mode:'lines', x:series.x, y:series.y,
-    line:{color:'#f0803c',width:2}, fill:'tozeroy',
-    fillcolor:'rgba(240,128,60,0.12)',
-    hovertemplate:'%{x}<br>%{y:,}<extra></extra>'
-  }];
-  const layout={
-    paper_bgcolor:PAPER, plot_bgcolor:PAPER, font:FONT, height:390,
-    margin:{l:52,r:14,t:6,b:38},
+  const traces=[];
+  // uncertainty band (if present on this series)
+  if(series.yhi && series.ylo){
+    traces.push({type:'scatter',mode:'lines',x:series.x,y:series.yhi,line:{width:0},
+      hoverinfo:'skip',showlegend:false,connectgaps:true});
+    traces.push({type:'scatter',mode:'lines',x:series.x,y:series.ylo,line:{width:0},fill:'tonexty',
+      fillcolor:'rgba(240,128,60,0.15)',hoverinfo:'skip',showlegend:false,connectgaps:true});
+  }
+  traces.push({type:'scatter',mode:'lines',x:series.x,y:series.y,line:{color:'#f0803c',width:2},
+    fill:series.yhi?undefined:'tozeroy',fillcolor:'rgba(240,128,60,0.10)',
+    hovertemplate:'%{x}<br>%{y:,}<extra></extra>'});
+  const layout={paper_bgcolor:PAPER,plot_bgcolor:PAPER,font:FONT,height:390,margin:{l:52,r:14,t:6,b:38},
     xaxis:{gridcolor:'#1f2731',color:'#8b98a9',showline:false},
-    yaxis:{gridcolor:'#1f2731',color:'#8b98a9',
-      title:{text:series.label||tl,font:{size:11}},zeroline:false}
-  };
-  Plotly.react('trend',data,layout,P);
+    yaxis:{gridcolor:'#1f2731',color:'#8b98a9',title:{text:series.label||tl,font:{size:11}},zeroline:false}};
+  Plotly.react('trend',traces,layout,P);
 }
 
-function fmt(n){
-  if(n===null||n===undefined||isNaN(n)) return '—';
-  n=+n;
-  if(n>=1e9) return (n/1e9).toFixed(2)+'B';
-  if(n>=1e6) return (n/1e6).toFixed(2)+'M';
-  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
-  return (n===Math.round(n))?String(n):n.toFixed(1);
+/* ================= ALERTS VIEW ================= */
+const SIGNALS=[['escalating','Escalating'],['high_cfr','High CFR'],['new','New'],
+  ['vaccine_preventable','Vaccine-preventable'],['cross_border','Cross-border'],['novel','Novel threat']];
+function buildAlertFilters(){
+  const fam=[...new Set(MODEL.outbreak_news.map(n=>n.family))].sort();
+  let h='<span class="cl">Status</span>';
+  [['all','All'],['active','Active'],['resolved','Resolved']].forEach(([k,l])=>
+    h+='<button class="fbtn" data-st="'+k+'">'+l+'</button>');
+  h+='<span class="cl" style="margin-left:8px">Signal</span>';
+  SIGNALS.forEach(([k,l])=>h+='<button class="fbtn" data-sig="'+k+'">'+l+'</button>');
+  h+='<span class="cl" style="margin-left:8px">Family</span><select class="sel" id="famSel"><option value="all">All families</option>'+
+    fam.map(f=>'<option value="'+esc(f)+'">'+esc(f)+'</option>').join('')+'</select>';
+  const box=document.getElementById('alertFilters'); box.innerHTML=h;
+  box.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{state.alertStatus=b.dataset.st;syncAlertFilters();renderAlerts();});
+  box.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>{
+    state.alertSignal = state.alertSignal===b.dataset.sig?null:b.dataset.sig; syncAlertFilters(); renderAlerts();});
+  document.getElementById('famSel').onchange=(e)=>{state.alertFamily=e.target.value;renderAlerts();};
+  syncAlertFilters();
+}
+function syncAlertFilters(){
+  document.querySelectorAll('#alertFilters [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===state.alertStatus));
+  document.querySelectorAll('#alertFilters [data-sig]').forEach(b=>b.classList.toggle('on',b.dataset.sig===state.alertSignal));
+}
+function renderAlerts(){
+  let items=MODEL.outbreak_news.slice();
+  if(state.alertStatus!=='all') items=items.filter(n=>n.status===state.alertStatus);
+  if(state.alertSignal) items=items.filter(n=>(n.signals||[]).some(s=>s.key===state.alertSignal));
+  if(state.alertFamily!=='all') items=items.filter(n=>n.family===state.alertFamily);
+  const list=document.getElementById('alertList');
+  if(!items.length){ list.innerHTML='<div class="asum" style="padding:16px">No alerts match these filters.</div>'; return; }
+  list.innerHTML=items.map(n=>{
+    const sig=(n.signals||[]).map(x=>'<span class="sig sig-'+x.key+'">'+esc(x.label)+'</span>').join('');
+    const rez=n.status==='resolved'?' resolved':'';
+    const link=DISby[n.disease_id]?(' · <a href="#" class="alnk" data-d="'+esc(n.disease_id)+'">'+esc(DISby[n.disease_id].name)+' tab →</a>'):'';
+    return '<div class="aitem'+rez+'">'+
+      '<div class="adate">'+esc(n.date)+'<span class="ago">'+esc(agoText(n.days_ago))+'</span></div>'+
+      '<div><span class="achip" style="background:'+esc(n.family_color)+'">'+esc(n.tag)+'</span>'+
+        '<span class="mt">'+esc(n.family)+link+'</span>'+
+        '<div class="atitle"><a href="'+esc(n.url)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a></div>'+
+        '<div class="awhy">'+esc(n.why)+'</div>'+
+        '<div>'+sig+'</div>'+
+        (n.summary?'<div class="asum">'+esc(n.summary)+'</div>':'')+
+      '</div></div>';
+  }).join('');
+  list.querySelectorAll('.alnk').forEach(a=>a.onclick=(e)=>{e.preventDefault();
+    state.disease=DISby[a.dataset.d]; setView('diseases');});
 }
 
-render();
+/* ================= DATA QUALITY VIEW ================= */
+function renderQuality(){
+  const cards=MODEL.diseases.map(d=>{
+    const c=d.confidence||{}; const comps=(c.components||[]).map(comp=>{
+      const na = (comp.score===null||comp.score===undefined);
+      const pct=na?0:Math.round(comp.score*100);
+      const bar = na ? '<i style="width:100%;background:var(--panel3)"></i>'
+                     : '<i style="width:'+pct+'%;background:'+scoreColor(pct)+'"></i>';
+      return '<div class="comp"><div><div class="ck">'+esc(comp.key)+'</div></div>'+
+        '<div><div class="miniwrap"><span class="mini">'+bar+'</span>'+
+        '<span class="mt" style="width:34px;text-align:right">'+(na?'N/A':pct)+'</span></div>'+
+        '<div class="cn">'+esc(comp.note)+'</div></div></div>';
+    }).join('');
+    return '<div class="scorecard"><div class="scorehead">'+
+      '<div class="scorenum" style="color:'+scoreColor(c.score)+'">'+(c.score!=null?c.score:'—')+'</div>'+
+      '<div class="scoremeta"><div style="font-weight:620">'+esc(d.icon)+' '+esc(d.name)+'</div>'+
+        '<div><span class="badge '+confClass(c.label)+'"><span class="dot" style="background:'+confColor(c.label)+'"></span>'+esc(c.label)+'</span> '+
+        '<span class="badge kindbadge">'+esc(c.kind_label)+'</span></div></div></div>'+
+      comps+'</div>';
+  }).join('');
+  document.getElementById('qualityCards').innerHTML=cards;
+}
+
+/* ================= METHODS VIEW ================= */
+function renderMethods(){
+  const rows=MODEL.diseases.map(d=>{const m=d.methods||{};
+    return '<tr><td><span class="nm">'+esc(d.icon)+' '+esc(d.name)+'</span></td>'+
+      '<td><code>'+esc(m.indicator_code||'—')+'</code></td>'+
+      '<td>'+esc(m.estimate_type||'—')+'</td>'+
+      '<td>'+esc(m.cadence||'—')+'</td>'+
+      '<td>'+esc(m.spatial||'—')+'</td>'+
+      '<td>'+esc(m.license||'—')+'</td>'+
+      '<td><a href="'+esc(d.source_url)+'" target="_blank" rel="noopener">source ↗</a><div class="mt">'+esc(m.endpoint||'')+'</div></td></tr>';
+  }).join('');
+  document.getElementById('methodsTable').innerHTML=
+    '<table class="table"><thead><tr><th>Disease</th><th>Indicator</th><th>Estimate type</th>'+
+    '<th>Cadence</th><th>Spatial</th><th>Licence</th><th>Source</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+
+/* ---------------- boot ---------------- */
+renderIntel();
+buildAlertFilters(); renderAlerts();
+renderQuality(); renderMethods();
 </script>
 </body>
 </html>
