@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Global Infectious Disease Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2a3441;
+    --ink:#e6edf3; --muted:#8b98a9; --accent:#f0803c; --accent2:#3ca0f0;
+    --good:#3fb950; --warn:#d29922;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px;line-height:1.45}
+  header{padding:16px 22px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    background:linear-gradient(180deg,#12181f,#0d1117)}
+  header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .asof{font-size:12px;color:var(--muted);text-align:right}
+  .asof b{color:var(--ink)}
+  .wrap{max-width:1400px;margin:0 auto;padding:18px 22px}
+  .tabgroups{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:16px}
+  .tabgroup{display:flex;flex-direction:column;gap:6px}
+  .tabgroup .glabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;
+    color:var(--muted);font-weight:600}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:9px 14px;border-radius:9px;cursor:pointer;font-size:13.5px;
+    display:flex;align-items:center;gap:8px;transition:.15s}
+  .tab:hover{border-color:#3a4757;color:var(--ink)}
+  .tab.active{background:var(--panel2);border-color:var(--accent);color:var(--ink);
+    box-shadow:0 0 0 1px var(--accent) inset}
+  .tab .em{font-size:16px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .kpi .lbl{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
+  .kpi .val{font-size:26px;font-weight:680;margin-top:4px;color:var(--accent)}
+  .kpi .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h2{font-size:13.5px;margin:0 0 10px;font-weight:620;
+    display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .card h2 .metric{color:var(--muted);font-weight:400;font-size:12px}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .toggle button{background:transparent;border:0;color:var(--muted);padding:5px 11px;
+    cursor:pointer;font-size:12px}
+  .toggle button.on{background:var(--accent);color:#111}
+  #map{width:100%;height:460px}
+  #trend{width:100%;height:390px}
+  .trendhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .pill{font-size:11.5px;color:var(--muted);background:var(--panel2);
+    border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+  .pill b{color:var(--ink)}
+  .news{margin-top:16px}
+  .news .newshead{display:flex;align-items:center;justify-content:space-between;
+    gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .news .newshead h2{margin:0}
+  .newsfilter{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .newsfilter button{background:transparent;border:0;color:var(--muted);padding:5px 11px;
+    cursor:pointer;font-size:12px}
+  .newsfilter button.on{background:var(--accent);color:#111}
+  .newslist{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;
+    padding-right:4px}
+  .newsitem{display:grid;grid-template-columns:88px 1fr;gap:12px;padding:11px 8px;
+    border-bottom:1px solid var(--line);border-left:3px solid transparent}
+  .newsitem.match{border-left-color:var(--accent);background:rgba(240,128,60,0.05)}
+  .newsdate{color:var(--muted);font-size:11.5px;white-space:nowrap;padding-top:2px}
+  .newsdate .ago{display:block;color:#6b7787;font-size:10.5px;margin-top:2px}
+  .newschip{display:inline-block;font-size:10.5px;font-weight:650;color:#0d1117;
+    padding:1px 8px;border-radius:20px;margin-bottom:4px}
+  .newsnew{display:inline-block;font-size:9.5px;font-weight:700;color:#0d1117;
+    background:var(--good);padding:1px 6px;border-radius:20px;margin-left:6px;letter-spacing:.4px}
+  .newstitle a{color:var(--ink);text-decoration:none;font-weight:560;font-size:13.5px}
+  .newstitle a:hover{color:var(--accent2);text-decoration:underline}
+  .newssum{color:var(--muted);font-size:12px;margin-top:3px}
+  .newsempty{color:var(--muted);font-size:13px;padding:16px 8px}
+  .foot{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media(max-width:980px){.foot{grid-template-columns:1fr}}
+  .src a{color:var(--accent2);text-decoration:none}
+  .src a:hover{text-decoration:underline}
+  .caveat{color:var(--muted);font-size:12.5px;margin:4px 0;padding-left:16px;position:relative}
+  .caveat:before{content:"▲";position:absolute;left:0;color:var(--warn);font-size:9px;top:3px}
+  .disclaimer{color:var(--muted);font-size:11.5px;margin-top:18px;border-top:1px solid var(--line);
+    padding-top:12px}
+  .btn-reset{background:transparent;border:1px solid var(--line);color:var(--muted);
+    border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer}
+  .btn-reset:hover{color:var(--ink);border-color:#3a4757}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌍 Global Infectious Disease Surveillance Dashboard</h1>
+    <div class="sub">Prototype &middot; endemic burden + outbreak-prone diseases &middot; comparable open-source indicators</div>
+  </div>
+  <div class="asof">
+    Snapshot built<br><b id="builtAt">—</b>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabgroups" id="tabgroups"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>
+        <span>Global map <span class="metric" id="metricLabel"></span></span>
+        <span class="toggle" id="scaleToggle">
+          <button data-scale="linear" class="on">Linear</button>
+          <button data-scale="log">Log</button>
+        </span>
+      </h2>
+      <div id="map"></div>
+    </div>
+
+    <div class="card">
+      <div class="trendhead">
+        <h2 style="margin:0"><span id="trendTitle">Global trend</span></h2>
+        <button class="btn-reset" id="resetTrend" style="display:none">← Back to global</button>
+      </div>
+      <div class="pill" id="trendHint">Click a country on the map to see its trend</div>
+      <div id="trend"></div>
+    </div>
+  </div>
+
+  <div class="card news">
+    <div class="newshead">
+      <h2>🚨 Live outbreak alerts <span class="metric" style="color:var(--muted);font-weight:400;font-size:12px" id="newsCount"></span></h2>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="newsfilter" id="newsFilter">
+          <button data-f="all" class="on">All events</button>
+          <button data-f="related">Related to disease</button>
+        </span>
+        <a id="newsSrc" href="#" target="_blank" rel="noopener"
+           style="color:var(--accent2);text-decoration:none;font-size:12px">WHO DON ↗</a>
+      </div>
+    </div>
+    <div class="newslist" id="newsList"></div>
+  </div>
+
+  <div class="foot">
+    <div class="card src">
+      <h2>Data source</h2>
+      <div id="sourceBox"></div>
+    </div>
+    <div class="card">
+      <h2>Caveats &amp; limitations</h2>
+      <div id="caveatBox"></div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    Design reference &amp; inspiration: the INRB/UMIE
+    <a href="https://inrb-umie.github.io/BDBV2026-Epidemic_Dashboard/" style="color:var(--accent2)">BDBV2026 Bundibugyo epidemic dashboard</a>.
+    This is an independent, non-official prototype for demonstration. Indicators come from different
+    surveillance systems and are <b>not directly comparable across diseases</b> — always read the
+    per-metric caveats. Figures reflect the snapshot date above and may be revised by source agencies.
+  </div>
+</div>
+
+<script>
+const MODEL = /*__DATA__*/;
+const P = {responsive:true, displayModeBar:false};
+const FONT = {family:'-apple-system,Segoe UI,Roboto,sans-serif', color:'#e6edf3'};
+const PAPER = 'rgba(0,0,0,0)';
+
+let current = MODEL.diseases[0];
+let scale = 'linear';
+const iso3Name = MODEL.iso3_name || {};
+
+document.getElementById('builtAt').textContent = MODEL.built_at || '—';
+
+// ---- tabs (grouped) ----
+const groupsEl = document.getElementById('tabgroups');
+const order=[]; const seen={};
+MODEL.diseases.forEach(d=>{const g=d.group||'Diseases'; if(!seen[g]){seen[g]=1;order.push(g);}});
+order.forEach(g=>{
+  const col=document.createElement('div'); col.className='tabgroup';
+  const lab=document.createElement('div'); lab.className='glabel'; lab.textContent=g;
+  col.appendChild(lab);
+  const row=document.createElement('div'); row.className='tabs';
+  MODEL.diseases.filter(d=>(d.group||'Diseases')===g).forEach(d=>{
+    const b=document.createElement('button');
+    b.className='tab'+(d===current?' active':'');
+    b.innerHTML='<span class="em">'+(d.icon||'•')+'</span>'+d.name;
+    b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      b.classList.add('active'); current=d; render();};
+    row.appendChild(b);
+  });
+  col.appendChild(row); groupsEl.appendChild(col);
+});
+
+// ---- scale toggle ----
+document.querySelectorAll('#scaleToggle button').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('#scaleToggle button').forEach(x=>x.classList.remove('on'));
+    btn.classList.add('on'); scale=btn.dataset.scale; drawMap();
+  };
+});
+document.getElementById('resetTrend').onclick=()=>drawTrend(null);
+
+function render(){
+  // KPIs
+  const k=document.getElementById('kpis'); k.innerHTML='';
+  (current.kpis||[]).forEach(x=>{
+    const el=document.createElement('div'); el.className='kpi';
+    el.innerHTML='<div class="lbl">'+x.label+'</div><div class="val">'+x.value+
+      '</div><div class="sub">'+(x.sub||'')+'</div>';
+    k.appendChild(el);
+  });
+  document.getElementById('metricLabel').textContent='· '+current.metric_label;
+  // source
+  document.getElementById('sourceBox').innerHTML=
+    '<div style="font-size:15px;font-weight:600;margin-bottom:4px">'+current.source+'</div>'+
+    '<a href="'+current.source_url+'" target="_blank" rel="noopener">'+current.source_url+'</a>'+
+    '<div style="color:var(--muted);font-size:12px;margin-top:8px">As of <b style="color:var(--ink)">'+
+      current.asof+'</b> ('+current.asof_kind+')</div>';
+  // caveats
+  document.getElementById('caveatBox').innerHTML=
+    (current.caveats||[]).map(c=>'<div class="caveat">'+c+'</div>').join('');
+  drawMap();
+  drawTrend(null);
+  renderNews();
+}
+
+// ---- live outbreak alerts (WHO DON) ----
+const NEWS = MODEL.outbreak_news || [];
+let newsFilter = 'all';
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function agoText(n){
+  if(n===null||n===undefined) return '';
+  if(n<=0) return 'today';
+  if(n===1) return '1 day ago';
+  if(n<30) return n+' days ago';
+  if(n<365) return Math.round(n/30)+' mo ago';
+  return Math.round(n/365)+' yr ago';
+}
+document.getElementById('newsSrc').href = MODEL.news_source_url || '#';
+document.querySelectorAll('#newsFilter button').forEach(b=>{
+  b.onclick=()=>{document.querySelectorAll('#newsFilter button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); newsFilter=b.dataset.f; renderNews();};
+});
+function renderNews(){
+  const list=document.getElementById('newsList');
+  const cnt=document.getElementById('newsCount');
+  let items=NEWS;
+  if(newsFilter==='related'){
+    items=NEWS.filter(n=>n.disease_id===current.id);
+  }
+  cnt.textContent = NEWS.length ? ('· '+items.length+' of '+NEWS.length+' events') : '';
+  if(!NEWS.length){ list.innerHTML='<div class="newsempty">Outbreak news feed unavailable in this build.</div>'; return; }
+  if(!items.length){
+    list.innerHTML='<div class="newsempty">No recent WHO Disease Outbreak News items tagged to '+
+      esc(current.name)+'. Switch to “All events”.</div>'; return;
+  }
+  list.innerHTML=items.map(n=>{
+    const match = n.disease_id===current.id ? ' match' : '';
+    const newbadge = n.is_new ? '<span class="newsnew">NEW</span>' : '';
+    return '<div class="newsitem'+match+'">'+
+      '<div class="newsdate">'+esc(n.date)+'<span class="ago">'+agoText(n.days_ago)+'</span></div>'+
+      '<div><span class="newschip" style="background:'+esc(n.color)+'">'+esc(n.tag)+'</span>'+newbadge+
+        '<div class="newstitle"><a href="'+esc(n.url)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a></div>'+
+        (n.summary?'<div class="newssum">'+esc(n.summary)+'</div>':'')+
+      '</div></div>';
+  }).join('');
+}
+
+function drawMap(){
+  const ch=current.choropleth||{};
+  const locs=Object.keys(ch);
+  const raw=locs.map(k=>ch[k]);
+  const z = scale==='log' ? raw.map(v=>v>0?Math.log10(v):null) : raw;
+  const text=locs.map((k,i)=>(iso3Name[k]||k)+'<br>'+current.metric_label+': '+
+     fmt(raw[i])+' '+current.unit);
+  const data=[{
+    type:'choropleth', locationmode:'ISO-3', locations:locs, z:z, text:text,
+    hovertemplate:'%{text}<extra></extra>',
+    colorscale:[[0,'#0d2a1a'],[0.25,'#12633a'],[0.5,'#d29922'],[0.78,'#f0803c'],[1,'#c0362c']],
+    marker:{line:{color:'#0d1117',width:0.4}},
+    colorbar:{title:{text:scale==='log'?'log₁₀':current.unit,side:'right',font:{size:11}},
+      thickness:11,len:0.85,tickfont:{size:10,color:'#8b98a9'},outlinewidth:0}
+  }];
+  const layout={
+    geo:{bgcolor:PAPER,showframe:false,showcoastlines:false,
+      landcolor:'#1c2430',projection:{type:'natural earth'},
+      lakecolor:PAPER,showland:true,framewidth:0},
+    paper_bgcolor:PAPER, margin:{l:0,r:0,t:0,b:0}, font:FONT, height:460
+  };
+  Plotly.react('map',data,layout,P);
+  document.getElementById('map').on('plotly_click',ev=>{
+    const iso=ev.points&&ev.points[0]&&ev.points[0].location;
+    if(iso) drawTrend(iso);
+  });
+}
+
+function drawTrend(iso){
+  const reset=document.getElementById('resetTrend');
+  const hint=document.getElementById('trendHint');
+  let series, title;
+  const tl = current.trend_label || current.metric_label;
+  if(iso && current.country_trend && current.country_trend[iso]){
+    series=current.country_trend[iso];
+    title=(iso3Name[iso]||iso)+' — '+tl;
+    reset.style.display=''; hint.style.display='none';
+  } else {
+    series=current.global_trend;
+    title='Global trend';
+    reset.style.display='none'; hint.style.display='';
+    if(iso){ hint.textContent='No trend data reported for '+(iso3Name[iso]||iso); }
+    else { hint.textContent='Click a country on the map to see its trend'; }
+  }
+  document.getElementById('trendTitle').textContent=title;
+  const data=[{
+    type:'scatter', mode:'lines', x:series.x, y:series.y,
+    line:{color:'#f0803c',width:2}, fill:'tozeroy',
+    fillcolor:'rgba(240,128,60,0.12)',
+    hovertemplate:'%{x}<br>%{y:,}<extra></extra>'
+  }];
+  const layout={
+    paper_bgcolor:PAPER, plot_bgcolor:PAPER, font:FONT, height:390,
+    margin:{l:52,r:14,t:6,b:38},
+    xaxis:{gridcolor:'#1f2731',color:'#8b98a9',showline:false},
+    yaxis:{gridcolor:'#1f2731',color:'#8b98a9',
+      title:{text:series.label||tl,font:{size:11}},zeroline:false}
+  };
+  Plotly.react('trend',data,layout,P);
+}
+
+function fmt(n){
+  if(n===null||n===undefined||isNaN(n)) return '—';
+  n=+n;
+  if(n>=1e9) return (n/1e9).toFixed(2)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(2)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return (n===Math.round(n))?String(n):n.toFixed(1);
+}
+
+render();
+</script>
+</body>
+</html>
